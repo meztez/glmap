@@ -23,7 +23,9 @@ update_maplibre_assets <- function(pkg_dir = ".", target_version = NULL, check_o
   current_version <- trimws(sub("^\\s*version:\\s*", "", yaml_lines[ver_idx[1L]]))
 
   if (is.null(target_version) || !nzchar(target_version)) {
-    npm_url <- "https://registry.npmjs.org/maplibre-gl/latest"
+    # Use the latest-5 dist-tag because MapLibre GL JS v6+ dropped the classic
+    # UMD dist/maplibre-gl.js bundle required by htmlwidgets.
+    npm_url <- "https://registry.npmjs.org/maplibre-gl/latest-5"
     if (requireNamespace("jsonlite", quietly = TRUE)) {
       npm_meta <- jsonlite::fromJSON(npm_url)
       target_version <- as.character(npm_meta$version[1L])
@@ -36,6 +38,15 @@ update_maplibre_assets <- function(pkg_dir = ".", target_version = NULL, check_o
       }
       target_version <- hits[2L]
     }
+  }
+
+  if (utils::compareVersion(target_version, "6.0.0") >= 0L) {
+    stop(
+      "MapLibre GL JS ", target_version, " (v6+) is ESM-only and no longer ships ",
+      "dist/maplibre-gl.js for classic htmlwidgets <script> loading. ",
+      "Specify a v4/v5 target version or re-bundle the ESM build.",
+      call. = FALSE
+    )
   }
 
   is_newer <- utils::compareVersion(target_version, current_version) > 0L

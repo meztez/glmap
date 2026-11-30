@@ -1,13 +1,14 @@
 name: Update MapLibre GL JS
 
 on:
-  schedule:
-    # Run every Monday at 08:00 UTC to check for new MapLibre GL JS releases
-    - cron: '0 8 * * 1'
+  # Scheduled auto-updates disabled: glmap intentionally pins MapLibre GL JS 4.7.1
+  # (final v4.x release; v5 removes transform.customLayerMatrix() and v6+ drops
+  # the UMD dist/maplibre-gl.js bundle in favor of ESM-only).
+  # Trigger manually via workflow_dispatch when ready to evaluate a newer release.
   workflow_dispatch:
     inputs:
       target_version:
-        description: 'Optional MapLibre GL JS version to test/update to (defaults to latest on npm)'
+        description: 'Optional MapLibre GL JS version to test/update to (defaults to latest-5 UMD release on npm)'
         required: false
         default: ''
 
