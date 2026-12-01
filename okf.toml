@@ -1,0 +1,29 @@
+# Boostao Blueprint — OKF v0.3 configuration (overrides only; defaults live in check-okf.py)
+# Docs: https://github.com/Boostao/blueprint
+
+[blueprint]
+version = "1.0.0"
+
+[project]
+name = "glmap"
+title = "glmap \u2014 GPU-Accelerated WebGL2 Mapping for R"
+repo = "meztez/glmap"
+tier = "core"
+traits = ["r-pkg"]
+
+[paths]
+allowed_exact_md = ["cran-comments.md", "NEWS.md", "LICENSE.md"]
+prune_dirs = [
+  "docs",
+  "man",
+  "*.Rcheck",
+  "renv",
+  "revdep",
+]
+
+[viewer]
+enabled = true
+output_dir = "docs/blueprint"
+title = "glmap \u2014 GPU-Accelerated WebGL2 Mapping for R"
+subtitle = "OKF v0.3 Architecture & Developer Knowledge Base (meztez/glmap)"
+theme = "midnight"

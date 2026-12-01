@@ -9,3 +9,15 @@
 *.Rcheck/
 *.tar.gz
 inst/doc/
+
+# Boostao Blueprint
+.agents.local.md
+CLAUDE.local.md
+.blueprint-harvest/
+*.blueprint.new
+site/okf/
+__pycache__/
+*.py[cod]
+.Rproj.user/
+Meta/
+doc/
