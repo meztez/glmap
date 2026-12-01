@@ -51,20 +51,60 @@
 
 <p>This document provides deterministic rules for AI coding agents (GitHub Copilot, Claude Code, Cursor, etc.) and human developers when writing new geospatial visualizations, migrating <code>leaflet</code> / <code>mapview</code> code to <code>glmap</code>, or extending the <code>glmap</code> package itself.</p>
 <hr><div class="section level2">
+<h2 id="knowledge-routing">Knowledge Routing<a class="anchor" aria-label="anchor" href="#knowledge-routing"></a></h2>
+<p>Read <a href="okf/index.html">okf/index.md</a> first, then follow the relevant document below:</p>
+<!-- blueprint:routing:start -->
+<table class="table"><colgroup><col width="50%"><col width="50%"></colgroup><thead><tr><th>Need</th>
+<th>Canonical Document</th>
+</tr></thead><tbody><tr><td>Knowledge map &amp; starter prompt</td>
+<td><a href="okf/index.html">okf/index.md</a></td>
+</tr><tr><td>Decisions (<code>D-XX</code>) &amp; sign-offs</td>
+<td><a href="okf/decisions.html">okf/decisions.md</a></td>
+</tr><tr><td>Setup, run, test &amp; access handoff</td>
+<td><a href="okf/playbook.html">okf/playbook.md</a></td>
+</tr></tbody></table><!-- blueprint:routing:end --><ul><li>OKF curation &amp; wave-boundary protocol: <a href=".agents/skills/okf-curator/SKILL.html">.agents/skills/okf-curator/SKILL.md</a>
+</li>
+<li>Local workstation paths &amp; sibling repos: optional gitignored <code>.agents.local.md</code> (never commit personal home paths)</li>
+</ul><hr></div>
+<div class="section level2">
+<h2 id="hard-invariants">Hard Invariants<a class="anchor" aria-label="anchor" href="#hard-invariants"></a></h2>
+<ul><li>
+<strong>In-place truth:</strong> Update living docs under <code>okf/</code> in place when contracts or architecture change; use wave-boundary curation during parallel agent worktree runs.</li>
+<li>
+<strong>Zero stray markdown:</strong> Keep active docs inside <code>okf/</code> and historical snapshots under <code>archive/</code> (or <code>okf/history/</code>).</li>
+<li>
+<strong>Zero secrets or personal paths:</strong> Never commit <code>.env</code> files, tile-provider API keys, private keys, or workstation home paths.</li>
+<li>
+<strong>Single agent source of truth:</strong> Keep <code>CLAUDE.md</code> (<code>@AGENTS.md</code>) and <code>.github/copilot-instructions.md</code> as thin pointers to this file.</li>
+<li>
+<strong>MapLibre GL JS pinned at <code>4.7.1</code>:</strong> Never blindly upgrade bundled <code>inst/htmlwidgets/lib/maplibre-gl/</code> to v5+ or v6+; v5 removes <code>transform.customLayerMatrix()</code> required for 3D pitched/tilted WebGL2 alignment and v6+ drops the UMD bundle (see <code>D-03</code> in <a href="okf/decisions.html">okf/decisions.md</a>).</li>
+<li>
+<strong>Edit canonical JS/CSS sources, never minified bundles:</strong> Make frontend changes in <code>inst/js-src/glmap.js</code> and <code>inst/js-src/glmap.css</code>, then regenerate <code>inst/htmlwidgets/glmap.js</code> and <code>inst/htmlwidgets/lib/glmap-gl/glmap.css</code> via <code>Rscript tools/minify_assets.R</code> (see <code>D-10</code>).</li>
+<li>
+<strong>Keep <code>cpp11</code> bindings synchronized:</strong> When changing <code>[[cpp11::register]]</code> signatures in <code>src/glmap_cpp.cpp</code>, keep <code>src/cpp11.cpp</code> and <code>R/cpp11.R</code> in exact lockstep (required on Windows environments without <code>decor</code>).</li>
+</ul></div>
+<div class="section level2">
+<h2 id="stack-guardrails">Stack Guardrails<a class="anchor" aria-label="anchor" href="#stack-guardrails"></a></h2>
+<!-- blueprint:traits:start -->
+<ul><li>
+<strong>R Package / CRAN Hygiene (<code>r-pkg</code>):</strong> Never hand-edit generated <code>NAMESPACE</code> or <code>man/*.Rd</code> files — update roxygen2 tags and regenerate with <code>roxygen2::roxygenise()</code>. Keep Blueprint and OKF paths listed in <code>.Rbuildignore</code> so <code>R CMD check --as-cran</code> stays clean, and keep <code>NAMESPACE</code> export counts documented in <code>okf/</code> synchronized with actual exports. <!-- blueprint:traits:end -->
+</li>
+</ul><hr></div>
+<div class="section level2">
 <h2 id="id_1-golden-rules-when-generating-r-mapping-code-with-glmap">1. Golden Rules When Generating R Mapping Code with <code>glmap</code>
 <a class="anchor" aria-label="anchor" href="#id_1-golden-rules-when-generating-r-mapping-code-with-glmap"></a></h2>
 <ol style="list-style-type: decimal"><li>
-<strong>Use <code><a href="reference/glmap.html">glmap()</a></code> as the primary entry point</strong> (<code><a href="reference/glmap.html">glmap()</a></code> and <code><a href="reference/glmap.html">glmap()</a></code> are also supported as aliases).</li>
+<strong>Use <code><a href="reference/glmap.html">glmap()</a></code> as the primary entry point</strong> (drop-in <code><a href="reference/leaflet_compat.html">leaflet()</a></code> camelCase compatibility aliases are also exported in <code>R/zzz_leaflet_compat.R</code> for zero-rewrite migration).</li>
 <li>
 <strong>Never construct manual palette functions (<code>leaflet::colorNumeric</code>, <code>colorFactor</code>, <code>colorBin</code>)</strong>:
 <ul><li>In <code>glmap</code>, pass the column formula (<code>~col_name</code>) or column name string (<code>"col_name"</code>) directly to <code>color =</code> or <code>fill_color =</code>, along with <code>palette = "viridis"</code> (or <code>"plasma"</code>, <code>"magma"</code>, <code>"turbo"</code>, <code>"terrain"</code>, <code>"rdylbu"</code>, <code>"Spectral"</code>).</li>
 <li>
-<code>glmap</code> automatically computes a 256-entry RGB lookup table in R/C++ and attaches a matching continuous or categorical legend automatically.</li>
+<code>glmap</code> automatically computes a 256-entry RGB/RGBA lookup table in R/C++ and attaches a matching continuous or categorical legend automatically.</li>
 </ul></li>
 <li>
 <strong>Never convert <code>sf</code> to GeoJSON or <code><a href="https://rspatial.github.io/terra/reference/SpatRaster-class.html" class="external-link">terra::SpatRaster</a></code> to PNG before calling <code>glmap</code></strong>:
 <ul><li>Pass <code>sf</code>, <code>sfc</code>, <code><a href="https://paleolimbot.github.io/wk/reference/xy.html" class="external-link">wk::xy</a></code>, <code><a href="https://paleolimbot.github.io/wk/reference/wkb.html" class="external-link">wk::wkb</a></code>, <code>nanoarrow_array</code>, <code><a href="https://rspatial.github.io/terra/reference/SpatRaster-class.html" class="external-link">terra::SpatRaster</a></code>, <code><a href="https://rspatial.github.io/terra/reference/SpatVector-class.html" class="external-link">terra::SpatVector</a></code>, <code>stars</code>, or <code>data.frame</code> objects <strong>directly</strong> to <code><a href="reference/glmap.html">glmap()</a></code>, <code><a href="reference/add_sf.html">add_sf()</a></code>, <code><a href="reference/add_points.html">add_points()</a></code>, <code><a href="reference/add_lines.html">add_lines()</a></code>, <code><a href="reference/add_polygons.html">add_polygons()</a></code>, or <code><a href="reference/add_raster.html">add_raster()</a></code>.</li>
-<li>C++17 functions (<code>cpp_pack_points_xy</code>, <code>cpp_pack_sfc_binary</code>, <code>cpp_pack_raster_float32</code>) extract coordinates and triangulate polygons (including interior holes via <code>mapbox/earcut.hpp</code>) directly from R memory pointers.</li>
+<li>C++17 functions (<code>cpp_pack_points_xy</code>, <code>cpp_pack_sfc_binary</code>, <code>cpp_pack_raster_float32</code>) extract coordinates and triangulate polygons (including interior holes via <code>GLMap/earstrip</code> and <code>mapbox/earcut.hpp</code>) directly from R memory pointers.</li>
 </ul></li>
 <li>
 <strong>Choose the right transport mode for dataset scale</strong>:
@@ -118,7 +158,7 @@
 </td>
 </tr><tr><td align="left"><code>|&gt; addPolygons(data = poly_sf, fillColor = ~pal(v), fillOpacity = 0.7, color = "white", weight = 1)</code></td>
 <td align="left"><code>|&gt; add_polygons(data = poly_sf, fill_color = ~v, palette = "viridis", fill_opacity = 0.7, line_color = "white", line_width = 1)</code></td>
-<td align="left">C++17 <code>mapbox/earcut</code> triangulates automatically</td>
+<td align="left">C++17 <code>GLMap/earstrip</code> triangulates automatically</td>
 </tr><tr><td align="left"><code>|&gt; addRasterImage(r, colors = pal, opacity = 0.8)</code></td>
 <td align="left"><code>|&gt; add_raster(r, palette = "terrain", opacity = 0.8, hillshade = TRUE)</code></td>
 <td align="left">Uploads raw <code>Float32</code> texture to GPU</td>
@@ -151,34 +191,48 @@
 <div class="section level2">
 <h2 id="id_3-repository-architecture-for-agents-modifying-glmap-internals">3. Repository Architecture (For Agents Modifying <code>glmap</code> Internals)<a class="anchor" aria-label="anchor" href="#id_3-repository-architecture-for-agents-modifying-glmap-internals"></a></h2>
 <ul><li>
-<strong><code>src/glmap_cpp.cpp</code> &amp; <code>src/cpp11.cpp</code></strong>:
-<ul><li>C++17 backend using <code>cpp11</code>.</li>
+<strong><code>src/glmap_cpp.cpp</code>, <code>src/cpp11.cpp</code>, <code>src/earstrip.h</code>, <code>src/earcut.h</code></strong>:
+<ul><li>C++17 backend using <code>cpp11</code> (<code>CXX_STD = CXX17</code> in <code>src/Makevars</code> / <code>src/Makevars.win</code>).</li>
 <li>Binary packet formats:
 <ul><li>
-<code>GLMP</code> (48-byte packed header + <code>Float32</code> coords + <code>Uint32</code> vertex feature IDs + <code>Uint32</code> ring starts + <code>Uint32</code> earcut triangle indices + <code>Uint8</code> RGBA + optional <code>Float32</code> radius &amp; elevation).</li>
+<code>GLMP</code> (48-byte packed header + <code>Float32</code> coords + <code>Uint32</code> vertex feature IDs + <code>Uint32</code> ring starts + <code>Uint32</code> triangulated indices + <code>Uint8</code> RGBA + optional <code>Float32</code> radius &amp; elevation).</li>
 <li>
 <code>GLMR</code> (48-byte packed header + <code>Float32</code> raster band values).</li>
 </ul></li>
+<li>Uses zero-copy <code>SfRingView</code> over R <code>SEXP</code> ring matrices with <code>GLMap/earstrip</code> (<code>#define EARSTRIP_SMALL_CONSTRAINED</code>, isolating CDT Steiner <code>extraPoints()</code> in <code>ring_starts</code> so strokes never draw chord artifacts).</li>
 <li>Note: On Windows without <code>decor</code> installed, keep <code>src/cpp11.cpp</code> and <code>R/cpp11.R</code> synchronized manually when adding new <code>[[cpp11::register]]</code> functions, and compile via <code>R CMD INSTALL --no-multiarch .</code>.</li>
 </ul></li>
 <li>
-<strong><code>R/transport.R</code></strong>:
+<strong><code>R/transport.R</code> &amp; <code>R/duckdb.R</code></strong>:
 <ul><li>
-<code><a href="reference/gl_pack_sf_binary.html">gl_pack_sf_binary()</a></code> (supports <code>sf</code>, <code>sfc</code>, <code>wk_xy</code>, <code>wk_wkb</code>, <code>wk_wkt</code>, <code>nanoarrow_array</code>, <code>data.frame</code>), <code><a href="reference/gl_pack_raster_binary.html">gl_pack_raster_binary()</a></code> (supports <code><a href="https://rspatial.github.io/terra/reference/SpatRaster-class.html" class="external-link">terra::SpatRaster</a></code> and <code>matrix</code>), <code><a href="reference/gl_spatial_index.html">gl_spatial_index()</a></code>, and <code>httpuv</code> daemon server (<code><a href="reference/gl_serve_start.html">gl_serve_start()</a></code>, <code><a href="reference/gl_serve_stop.html">gl_serve_stop()</a></code>).</li>
+<code><a href="reference/gl_pack_sf_binary.html">gl_pack_sf_binary()</a></code> (supports <code>sf</code>, <code>sfc</code>, <code>wk_xy</code>, <code>wk_wkb</code>, <code>wk_wkt</code>, <code>nanoarrow_array</code>, <code>data.frame</code>), <code><a href="reference/gl_pack_raster_binary.html">gl_pack_raster_binary()</a></code> (supports <code><a href="https://rspatial.github.io/terra/reference/SpatRaster-class.html" class="external-link">terra::SpatRaster</a></code> and <code>matrix</code>), <code><a href="reference/gl_spatial_index.html">gl_spatial_index()</a></code>, <code>httpuv</code> daemon server (<code><a href="reference/gl_serve_start.html">gl_serve_start()</a></code>, <code><a href="reference/gl_serve_stop.html">gl_serve_stop()</a></code>), and out-of-core DuckDB/Parquet SQL viewport pushdown (<code><a href="reference/add_duckdb.html">add_duckdb()</a></code>, <code><a href="reference/gl_duckdb_index.html">gl_duckdb_index()</a></code>).</li>
 </ul></li>
 <li>
-<strong><code>R/map.R</code>, <code>R/scales.R</code>, <code>R/controls.R</code></strong>:
-<ul><li>User-facing pipeable API (<code><a href="reference/glmap.html">glmap()</a></code>, <code><a href="reference/add_sf.html">add_sf()</a></code>, <code><a href="reference/add_points.html">add_points()</a></code>, <code><a href="reference/add_lines.html">add_lines()</a></code>, <code><a href="reference/add_polygons.html">add_polygons()</a></code>, <code><a href="reference/add_raster.html">add_raster()</a></code>, <code><a href="reference/add_hexbin.html">add_hexbin()</a></code>, <code><a href="reference/add_heatmap.html">add_heatmap()</a></code>, <code><a href="reference/add_pmtiles.html">add_pmtiles()</a></code>, <code><a href="reference/add_pmtiles.html">add_mvt()</a></code>).</li>
+<strong><code>R/map.R</code>, <code>R/scales.R</code>, <code>R/controls.R</code>, <code>R/providers.R</code>, <code>R/zzz_leaflet_compat.R</code></strong>:
+<ul><li>Pipeable native API (<code><a href="reference/glmap.html">glmap()</a></code>, <code><a href="reference/add_sf.html">add_sf()</a></code>, <code><a href="reference/add_points.html">add_points()</a></code>, <code><a href="reference/add_markers.html">add_markers()</a></code>, <code><a href="reference/add_lines.html">add_lines()</a></code>, <code><a href="reference/add_polygons.html">add_polygons()</a></code>, <code><a href="reference/add_raster.html">add_raster()</a></code>, <code><a href="reference/add_hexbin.html">add_hexbin()</a></code>, <code><a href="reference/add_heatmap.html">add_heatmap()</a></code>, <code><a href="reference/add_pmtiles.html">add_pmtiles()</a></code>, <code><a href="reference/add_pmtiles.html">add_mvt()</a></code>), 9-zone control dock (<code><a href="reference/add_layers_control.html">add_layers_control()</a></code>, <code><a href="reference/add_measure.html">add_measure()</a></code>, <code><a href="reference/add_draw_toolbar.html">add_draw_toolbar()</a></code>, <code><a href="reference/add_minimap.html">add_minimap()</a></code>, <code><a href="reference/add_search_osm.html">add_search_osm()</a></code>), provider catalog (<code>gl_providers</code>), and drop-in camelCase <code>leaflet</code> / <code>leaflet.extras</code> compatibility exports.</li>
 </ul></li>
 <li>
 <strong><code>R/plugins.R</code> &amp; <code>R/shiny.R</code></strong>:
-<ul><li>Extension registry (<code><a href="reference/register_plugin.html">register_plugin()</a></code>, <code><a href="reference/use_plugin.html">use_plugin()</a></code>, <code><a href="reference/add_webgl_shader_layer.html">add_webgl_shader_layer()</a></code>, <code><a href="reference/add_deck_layer.html">add_deck_layer()</a></code>) and Shiny proxy (<code><a href="reference/glmap_proxy.html">glmap_proxy()</a></code>).</li>
+<ul><li>Extension registry (<code><a href="reference/register_plugin.html">register_plugin()</a></code>, <code><a href="reference/use_plugin.html">use_plugin()</a></code>, <code><a href="reference/add_webgl_shader_layer.html">add_webgl_shader_layer()</a></code>, <code><a href="reference/add_deck_layer.html">add_deck_layer()</a></code>) and Shiny proxy (<code><a href="reference/glmap_proxy.html">glmap_proxy()</a></code>, <code><a href="reference/glmapOutput.html">glmapOutput()</a></code>, <code><a href="reference/renderGlmap.html">renderGlmap()</a></code>).</li>
 </ul></li>
 <li>
-<strong><code>inst/htmlwidgets/glmap.js</code></strong>:
-<ul><li>Zero-dependency WebGL2 + MapLibre GL JS engine, <code>GLMP</code>/<code>GLMR</code> binary parser, <code>DecompressionStream("deflate")</code> decoder, custom GLSL shaders (SDF instanced points, triangulated polygon mesh, additive Gaussian heatmap, multi-band <code>Float32</code> raster LUT + surface-normal hillshader), and interactive Measure / Box Brush / PNG Export tools.</li>
+<strong><code>inst/js-src/glmap.js</code>, <code>inst/js-src/glmap.css</code>, <code>inst/htmlwidgets/glmap.js</code>, <code>tools/minify_assets.R</code></strong>:
+<ul><li>Zero-dependency WebGL2 + MapLibre GL JS <code>4.7.1</code> engine, <code>GLMP</code>/<code>GLMR</code> binary parser, <code>DecompressionStream("deflate"|"gzip")</code> decoder, custom GLSL shaders (SDF instanced points, sprite texture atlas icons, 3D extruded polygon prisms with depth pre-pass, additive Gaussian heatmap, multi-band <code>Float32</code> raster 4-channel <code>RGBA</code> LUT + Mercator latitude unprojection + surface-normal hillshader), 4x4 perspective matrix projection, and interactive controls. Edit <code>inst/js-src/</code> and minify via <code>Rscript tools/minify_assets.R</code>.</li>
 </ul></li>
-</ul></div>
+</ul><hr></div>
+<div class="section level2">
+<h2 id="validation">Validation<a class="anchor" aria-label="anchor" href="#validation"></a></h2>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" tabindex="-1"></a><span class="co"># Regenerate man/*.Rd, install locally, minify JS/CSS if edited, and run testthat suite</span></span>
+<span id="cb1-2"><a href="#cb1-2" tabindex="-1"></a><span class="ex">Rscript</span> tools/minify_assets.R</span>
+<span id="cb1-3"><a href="#cb1-3" tabindex="-1"></a><span class="ex">Rscript</span> <span class="at">-e</span> <span class="st">"roxygen2::roxygenise('.', roclets = 'rd')"</span></span>
+<span id="cb1-4"><a href="#cb1-4" tabindex="-1"></a><span class="ex">R</span> CMD INSTALL <span class="at">--no-multiarch</span> .</span>
+<span id="cb1-5"><a href="#cb1-5" tabindex="-1"></a><span class="ex">Rscript</span> <span class="at">-e</span> <span class="st">"testthat::test_local('.')"</span></span></code></pre></div>
+<!-- blueprint:validation:start -->
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" tabindex="-1"></a><span class="ex">python3</span> scripts/check-okf.py</span>
+<span id="cb2-2"><a href="#cb2-2" tabindex="-1"></a><span class="ex">Rscript</span> <span class="at">-e</span> <span class="st">"devtools::test()"</span></span>
+<span id="cb2-3"><a href="#cb2-3" tabindex="-1"></a><span class="ex">R</span> CMD build . <span class="kw">&amp;&amp;</span> <span class="ex">R</span> CMD check <span class="at">--no-manual</span> <span class="pp">*</span>.tar.gz <span class="kw">&amp;&amp;</span> <span class="fu">rm</span> <span class="at">-rf</span> <span class="pp">*</span>.tar.gz <span class="pp">*</span>.Rcheck</span></code></pre></div>
+<!-- blueprint:validation:end -->
+</div>
 </div>
 
   </main><aside class="col-md-3"><nav id="toc" aria-label="Table of contents"><h2>On this page</h2>
